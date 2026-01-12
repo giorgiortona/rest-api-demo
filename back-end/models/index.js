@@ -118,7 +118,7 @@ db.ChargingSession.belongsTo(db.ChargingPoint, {
     targetKey: 'pointId',
     as: 'chargingPoint',
 });
-softeng2025-erasmus/Documentation
+
 db.ChargingProgram.hasMany(db.ChargingSession, {
     foreignKey: 'programId',
     sourceKey: 'programId',
