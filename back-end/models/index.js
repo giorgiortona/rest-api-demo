@@ -8,6 +8,7 @@ const ChargingProgram = require('./ChargingProgram');
 const Vehicle = require('./Vehicle');
 const ChargingSession = require('./ChargingSession');
 const PointStatusChange = require('./PointStatusChange');
+const EnergyProvider = require('./EnergyProvider');
 
 
 const db = {
@@ -19,6 +20,7 @@ const db = {
     Vehicle,
     ChargingSession,
     PointStatusChange,
+    EnergyProvider,
 };
 
 //user assosiations
@@ -116,7 +118,7 @@ db.ChargingSession.belongsTo(db.ChargingPoint, {
     targetKey: 'pointId',
     as: 'chargingPoint',
 });
-
+softeng2025-erasmus/Documentation
 db.ChargingProgram.hasMany(db.ChargingSession, {
     foreignKey: 'programId',
     sourceKey: 'programId',
@@ -138,6 +140,18 @@ db.PointStatusChange.belongsTo(db.ChargingPoint, {
     foreignKey: 'pointId',
     targetKey: 'pointId',
     as: 'point',
+});
+
+db.EnergyProvider.hasMany(db.Station, {
+    foreignKey: 'providerId',
+    sourceKey: 'providerId',
+    as: 'stations',
+});
+
+db.Station.belongsTo(db.EnergyProvider, {
+    foreignKey: 'providerId',
+    targetKey: 'providerId',
+    as: 'energyProvider',
 });
 
 module.exports = db;

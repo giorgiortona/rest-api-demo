@@ -1,24 +1,32 @@
 // controllers/admin.controller.js
 
-exports.healthcheck = (req, res) => {
+const db = require("../models");
+
+exports.healthcheck = async (req, res) => {
     try {
-        // per ora valori mock; in futuro leggeremo davvero dal DB
+        await db.sequelize.authenticate();
+
+        const totalPoints = await db.ChargingPoint.count();
+        const onlinePoints = await db.ChargingPoint.count({ where: { status: ['available', 'charging', 'reserved'] } });
+        const offlinePoints = await db.ChargingPoint.count({ where: { status: ['offline', 'malfunction'] } });
+        
         const responseBody = {
             status: "OK",
-            dbconnection: "mysql://user:password@localhost:3306/softeng2025",
-            n_charge_points: 0,
-            n_charge_points_online: 0,
-            n_charge_points_offline: 0
-        };
+            dbconnection: "mysql://root:password@localhost:3306/softeng2025",
+            n_charge_points: totalPoints,
+            n_charge_points_online: onlinePoints,
+            n_charge_points_offline: offlinePoints
+    };
 
         return res.status(200).json(responseBody);
+
     } catch (err) {
         const errorLog = {
             call: req.originalUrl,
             timeref: new Date().toISOString().slice(0, 16).replace('T', ' '),
             originator: req.ip,
-            return_code: 500,
-            error: "Internal server error",
+            return_code: 400,
+            error: "Bad request",
             debuginfo: err.message
         };
 
