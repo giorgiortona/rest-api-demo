@@ -51,7 +51,7 @@ exports.healthcheck = async (req, res) => {
 
         const responseBody = {
             status: 'OK',
-            dbconnection: process.env.DB_URL || 'mysql',
+            dbconnection: process.env.DB_URL || "mysql://root@localhost:3306/softeng2025",
             n_charge_points,
             n_charge_points_online,
             n_charge_points_offline,
