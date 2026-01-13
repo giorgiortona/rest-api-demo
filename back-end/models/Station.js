@@ -45,7 +45,12 @@ const Station = sequelize.define(
             type: DataTypes.INTEGER,
             allowNull: false,
             field: 'provider_id',
+            references: {
+                model: 'providers',
+                key: 'provider_id',
+            },
         },
+
     },
     {
         tableName: 'stations',

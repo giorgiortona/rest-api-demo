@@ -1,4 +1,19 @@
 const db = require('../models');
+function nowTimeref() {
+    return new Date().toISOString().slice(0, 16).replace('T', ' ');
+}
+
+function errorLog(req, code, err, msg = 'Internal server error') {
+    return {
+        call: req.originalUrl,
+        timeref: nowTimeref(),
+        originator: req.ip,
+        return_code: code,
+        error: msg,
+        debuginfo: err?.message || String(err),
+    };
+}
+
 
 exports.startCharging = async (req, res) => {
     try {
@@ -356,7 +371,9 @@ exports.getSessionsForPoint = async (req, res) => {
     try {
         const pointId = Number(req.params.id);
         if (!Number.isInteger(pointId)) {
-            return res.status(400).json({ error: 'Invalid point id' });
+            return res.status(400).json(
+                errorLog(req, 400, new Error('Invalid point id'), 'Bad request')
+            );
         }
 
         const from = parseYYYYMMDD(req.params.from, false);

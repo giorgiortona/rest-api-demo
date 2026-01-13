@@ -27,7 +27,7 @@ app.get('/ping', (req, res) => {
 // =======================
 app.use('/api/admin', adminRoutes);
 app.use('/api/users', userRoutes);
-app.use('/api/charging', chargingRoutes);
+app.use('/api', chargingRoutes);
 app.use('/api/points', pointsRoutes);
 app.use('/api/point', pointRoutes);
 app.use('/api/pointstatus', pointstatusRoutes);

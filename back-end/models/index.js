@@ -8,7 +8,7 @@ const ChargingProgram = require('./ChargingProgram');
 const Vehicle = require('./Vehicle');
 const ChargingSession = require('./ChargingSession');
 const PointStatusChange = require('./PointStatusChange');
-const EnergyProvider = require('./EnergyProvider');
+const Provider = require('./Provider');
 
 
 const db = {
@@ -20,7 +20,7 @@ const db = {
     Vehicle,
     ChargingSession,
     PointStatusChange,
-    EnergyProvider,
+    Provider,
 };
 
 //user assosiations
@@ -142,16 +142,17 @@ db.PointStatusChange.belongsTo(db.ChargingPoint, {
     as: 'point',
 });
 
-db.EnergyProvider.hasMany(db.Station, {
+db.Provider.hasMany(db.Station, {
     foreignKey: 'providerId',
     sourceKey: 'providerId',
     as: 'stations',
 });
 
-db.Station.belongsTo(db.EnergyProvider, {
+db.Station.belongsTo(db.Provider, {
     foreignKey: 'providerId',
     targetKey: 'providerId',
-    as: 'energyProvider',
+    as: 'Provider',
 });
+
 
 module.exports = db;
