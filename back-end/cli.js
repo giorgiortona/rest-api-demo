@@ -138,7 +138,7 @@ function exitWithError(base, triedPath, res) {
 function outputPoints(list, format) {
   const sorted = [...list].sort((a, b) => Number(a.pointid) - Number(b.pointid)); // sort pointid :contentReference[oaicite:10]{index=10}
   if (format === "json") return printJson(sorted);
-  const headers = ["providerName", "pointid", "lon", "lat", "status", "cap"];
+  const headers = ["providerName", "\npointid", "\nlon", "\nlat", "\nstatus", "\ncap"];
   console.log(toCsv(sorted, headers));
 }
 
