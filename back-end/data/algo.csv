@@ -1,0 +1,7 @@
+providerName,pointid,lon,lat,status,cap
+bestPowerGR,1001,23.7345,37.9838,available,50
+bestPowerGR,1002,23.7275,37.9755,charging,22
+bestPowerGR,1003,23.7201,37.9702,reserved,11
+bestPowerGR,1004,23.7150,37.9680,malfunction,22
+bestPowerGR,1005,23.7088,37.9651,offline,50
+bestPowerGR,1006,23.7022,37.9622,available,11
