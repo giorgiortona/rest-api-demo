@@ -1,16 +1,4 @@
-#!/usr/bin/env node
-/**
- * CLI para SoftEng 2025-2026 (se25XX)
- * Basado en la spec del profesor (REST+CLI) :contentReference[oaicite:2]{index=2}
- *
- * - Default output: CSV (CLI) :contentReference[oaicite:3]{index=3}
- * - CSV delimiter: "," :contentReference[oaicite:4]{index=4}
- * - Sorting: points by pointid, sessions/pointstatus by timestamp desc :contentReference[oaicite:5]{index=5}
- *
- * Importante:
- *  - Tu backend puede exponer rutas con y sin /api. Este CLI prueba ambos automáticamente.
- *  - Para endpoints que devuelven listas, si el backend no soporta ?format=csv, el CLI pide JSON y convierte a CSV.
- */
+
 
 const fs = require("fs");
 const path = require("path");
@@ -166,12 +154,15 @@ program
 
 program
   .command("healthcheck")
-  .description("Equivalent to GET /admin/healthcheck :contentReference[oaicite:13]{index=13}")
+  .description("Equivalent to GET /admin/healthcheck")
+
   .action(async () => {
     const { base, insecure } = program.opts();
     const out = await requestTryApiAndNoApi({ base, insecure, method: "get", path: "/admin/healthcheck" });
     if (!out || out.res.status >= 400) return exitWithError(base, out?.tried || "/admin/healthcheck", out?.res);
-    printJson(out.res.data);
+    const data = out.res.data || {};
+if (data.dbconnection) data.dbconnection = "[hidden]";
+printJson(data);
   });
 
 program
