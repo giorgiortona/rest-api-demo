@@ -1,20 +1,21 @@
-const app = require('./app');
-const db = require('./models');
+require("dotenv").config();
+const app = require("./app");
+const pool = require("./db");
 
-const PORT = 9876;
+const PORT = process.env.PORT || 9876;
 
 (async () => {
-    try {
-        await db.sequelize.authenticate();
-        console.log('✅ Connessione al DB riuscita');
+  try {
+    const conn = await pool.getConnection();
+    await conn.ping();
+    conn.release();
+    console.log("✅ MySQL connected");
+  } catch (err) {
+    console.error("❌ MySQL connection failed:", err.message);
+    process.exit(1);
+  }
 
-        console.log('SEQUELIZE MODELS:', Object.keys(db.sequelize.models));
-        console.log('USER ATTRS:', Object.keys(db.User.rawAttributes));
-
-        await db.sequelize.sync({ alter: true });
-
-        app.listen(PORT, () => console.log(`Server in ascolto sulla porta ${PORT}`));
-    } catch (err) {
-        console.error('❌ Errore:', err.message);
-    }
+  app.listen(PORT, () => {
+    console.log(`✅ Server running on http://localhost:${PORT}`);
+  });
 })();
