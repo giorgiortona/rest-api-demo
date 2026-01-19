@@ -1,17 +1,10 @@
 // back-end/controllers/points.controller.js
 const db = require('../models');
 const { makeErrorLog } = require('../utils/errorLog');
+const { sendFormattedResponse } = require('../utils/format');
 
 const VALID_STATUSES = ['available', 'charging', 'reserved', 'malfunction', 'offline'];
 const PROVIDER_NAME = 'bestPowerGR';
-
-function toCsv(rows) {
-    const header = 'providerName,pointid,lon,lat,status,cap';
-    const lines = rows.map(r =>
-        [r.providerName, r.pointid, r.lon, r.lat, r.status, r.cap].join(',')
-    );
-    return [header, ...lines].join('\n');
-}
 
 exports.listPoints = async (req, res) => {
     try {
@@ -23,28 +16,26 @@ exports.listPoints = async (req, res) => {
                 .json(makeErrorLog(req, 401, 'Invalid status enumeration', `status=${status}`));
         }
 
-        const where = status ? { status } : {};
         const points = await db.ChargingPoint.findAll({
-            where,
-            attributes: ['pointId', 'lon', 'lat', 'status', 'cap'],
+            where: status ? { status } : {},
             order: [['pointId', 'ASC']],
         });
 
-        const result = points.map(p => ({
-            providerName: PROVIDER_NAME,
-            pointid: p.pointId,
-            lon: String(p.lon),
-            lat: String(p.lat),
-            status: p.status,
-            cap: p.cap,
-        }));
+        const result = points.map(p => {
+            const data = p.toJSON();
+            return {
+                providerName: PROVIDER_NAME,
+                pointid: data.pointId,
+                lon: String(data.lon),
+                lat: String(data.lat),
+                status: data.status,
+                cap: data.cap,
+            };
+        });
 
-        if (format === 'csv') {
-            res.type('text/csv');
-            return res.send(toCsv(result));
-        }
+        const fields = ['providerName', 'pointid', 'lon', 'lat', 'status', 'cap'];
+        return sendFormattedResponse(res, result, format, fields);
 
-        return res.json(result);
     } catch (err) {
         return res
             .status(500)

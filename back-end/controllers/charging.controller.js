@@ -1,4 +1,7 @@
 const db = require('../models');
+
+const { sendFormattedResponse } = require('../utils/format');
+
 function nowTimeref() {
     return new Date().toISOString().slice(0, 16).replace('T', ' ');
 }
@@ -14,7 +17,6 @@ function errorLog(req, code, err, msg = 'Internal server error') {
     };
 }
 
-
 exports.startCharging = async (req, res) => {
     try {
         const {
@@ -28,7 +30,7 @@ exports.startCharging = async (req, res) => {
             pointsToUse = 0,
         } = req.body;
 
-        // Validazioni minime
+        // Minimum validations
         if (
             !Number.isInteger(Number(userId)) ||
             !Number.isInteger(Number(stationId)) ||
@@ -43,7 +45,7 @@ exports.startCharging = async (req, res) => {
             return res.status(400).json({ error: 'protocol and paymentMethod are required' });
         }
 
-        // Check existence (minimo indispensabile)
+        // Check existence (bare minimum)
         const [user, vehicle, station, point, program] = await Promise.all([
             db.User.findByPk(userId),
             db.Vehicle.findByPk(vehicleId),
@@ -410,18 +412,8 @@ exports.getSessionsForPoint = async (req, res) => {
             amount: Number(s.totalCost),
         }));
 
-        if (format === 'json') {
-            return res.status(200).json(rows);
-        }
-
-        // CSV
-        res.set('Content-Type', 'text/csv; charset=utf-8');
-        const header = 'starttime,endtime,startsoc,endsoc,totalkwh,kwhprice,amount';
-        const body = rows
-            .map((r) => `${r.starttime},${r.endtime},${r.startsoc},${r.endsoc},${r.totalkwh},${r.kwhprice},${r.amount}`)
-            .join('\n');
-
-        return res.status(200).send(`${header}\n${body}\n`);
+        const fields = ['starttime', 'endtime', 'startsoc', 'endsoc', 'totalkwh', 'kwhprice', 'amount'];
+        return sendFormattedResponse(res, rows, req.query.format, fields);
     } catch (err) {
         return res.status(500).json({ error: err.message });
     }

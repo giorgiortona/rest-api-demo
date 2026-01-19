@@ -122,21 +122,21 @@ function exitWithError(base, triedPath, res) {
 /* -------------------- output helpers -------------------- */
 
 function outputPoints(list, format) {
-  const sorted = [...list].sort((a, b) => Number(a.pointid) - Number(b.pointid)); // sort pointid :contentReference[oaicite:10]{index=10}
+  const sorted = [...list].sort((a, b) => Number(a.pointid) - Number(b.pointid));
   if (format === "json") return printJson(sorted);
-  const headers = ["providerName", "\npointid", "\nlon", "\nlat", "\nstatus", "\ncap"];
+  const headers = ["providerName", "pointid", "lon", "lat", "status", "cap"];
   console.log(toCsv(sorted, headers));
 }
 
 function outputSessions(list, format) {
-  const sorted = [...list].sort((a, b) => String(b.starttime).localeCompare(String(a.starttime))); // timestamp desc :contentReference[oaicite:11]{index=11}
+  const sorted = [...list].sort((a, b) => String(b.starttime).localeCompare(String(a.starttime)));
   if (format === "json") return printJson(sorted);
   const headers = ["starttime", "endtime", "startsoc", "endsoc", "totalkwh", "kwhprice", "amount"];
   console.log(toCsv(sorted, headers));
 }
 
 function outputPointStatus(list, format) {
-  const sorted = [...list].sort((a, b) => String(b.timeref).localeCompare(String(a.timeref))); // timestamp desc :contentReference[oaicite:12]{index=12}
+  const sorted = [...list].sort((a, b) => String(b.timeref).localeCompare(String(a.timeref)));
   if (format === "json") return printJson(sorted);
   const headers = ["timeref", "old_state", "new_state"];
   console.log(toCsv(sorted, headers));

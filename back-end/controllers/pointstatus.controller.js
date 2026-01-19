@@ -1,6 +1,7 @@
 const db = require('../models');
 const { makeErrorLog } = require('../utils/errorLog');
 const { Op } = require('sequelize');
+const { sendFormattedResponse } = require('../utils/format');
 
 function isYYYYMMDD(s) {
     return typeof s === 'string' && /^\d{8}$/.test(s);
@@ -83,12 +84,8 @@ exports.getPointStatusChanges = async (req, res) => {
             new_state: c.newState,
         }));
 
-        if (format === 'csv') {
-            res.type('text/csv');
-            return res.status(200).send(toCsv(result));
-        }
-
-        return res.status(200).json(result);
+        const fields = ['timeref', 'old_state', 'new_state'];
+        return sendFormattedResponse(res, result, req.query.format, fields);
     } catch (err) {
         return res
             .status(500)
