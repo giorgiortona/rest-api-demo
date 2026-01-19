@@ -24,7 +24,7 @@ Response – 200 OK
   "kwhprice": 0.59
 }
 ✅ Filter charging points by status
-Request
+**Request**
 
 
 GET /points?status=available&format=json
