@@ -10,7 +10,7 @@ const sequelize = new Sequelize(
         host: process.env.DB_HOST,
         port: process.env.DB_PORT || 3306,
         dialect: 'mysql',
-        logging: false, // set true if you we want to see all queries
+        logging: false, // metti true se vuoi vedere tutte le query
     }
 );
 

@@ -1,10 +1,17 @@
 // back-end/controllers/points.controller.js
 const db = require('../models');
 const { makeErrorLog } = require('../utils/errorLog');
-const { sendFormattedResponse } = require('../utils/format');
 
 const VALID_STATUSES = ['available', 'charging', 'reserved', 'malfunction', 'offline'];
 const PROVIDER_NAME = 'bestPowerGR';
+
+function toCsv(rows) {
+    const header = 'providerName,pointid,lon,lat,status,cap';
+    const lines = rows.map(r =>
+        [r.providerName, r.pointid, r.lon, r.lat, r.status, r.cap].join(',')
+    );
+    return [header, ...lines].join('\n');
+}
 
 exports.listPoints = async (req, res) => {
     try {
@@ -19,6 +26,7 @@ exports.listPoints = async (req, res) => {
         const where = status ? { status } : {};
         const points = await db.ChargingPoint.findAll({
             where,
+            attributes: ['pointId', 'lon', 'lat', 'status', 'cap'],
             order: [['pointId', 'ASC']],
         });
 
@@ -31,9 +39,12 @@ exports.listPoints = async (req, res) => {
             cap: p.cap,
         }));
 
-        const fields = ['providerName', 'pointid', 'lon', 'lat', 'status', 'cap'];
-        return sendFormattedResponse(res, result, format, fields);
+        if (format === 'csv') {
+            res.type('text/csv');
+            return res.send(toCsv(result));
+        }
 
+        return res.json(result);
     } catch (err) {
         return res
             .status(500)
