@@ -84,18 +84,3 @@ GET /point/abc
   "error": "Invalid point id"
 }
 ```
-### 3. Design Notes
-Returning 404 for missing resources is an intentional design choice.
-
-Empty but valid queries return 204 No Content.
-
-All error responses follow the ErrorLog schema.
-
-This ensures predictable API behavior and easier client integration.
-
-### 4. Testing Method
-All scenarios were tested using:
-
-Swagger UI (/api-docs/)
-
-A real MySQL database connection
