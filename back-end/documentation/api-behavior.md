@@ -38,6 +38,7 @@ Response – 200 OK
     "cap": 22
   }
 ]
+```
 ### ✅ API → Database healthcheck
 **Request**
 
