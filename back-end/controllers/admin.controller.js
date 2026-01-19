@@ -4,7 +4,6 @@ const path = require('path');
 const db = require('../models');
 const { Op } = require('sequelize');
 
-
 function nowTimeref() {
     return new Date().toISOString().slice(0, 16).replace('T', ' ');
 }
@@ -52,9 +51,12 @@ exports.healthcheck = async (req, res) => {
             where: { status: 'offline' },
         });
 
-        const { database, username, options } = db.sequelize.config;
-        const host = options.host;
-        const port = options.port || 3306;
+        const config = db.sequelize.config || {};
+        const database = config.database || "unknown";
+        const username = config.username || "unknown";
+        const host = config.host || "localhost";
+        const port = config.port || 3306;
+        
         const connectionString = `mysql://${username}@${host}:${port}/${database}`;
 
         const responseBody = {
@@ -68,130 +70,68 @@ exports.healthcheck = async (req, res) => {
         return res.status(200).json(responseBody);
 
     } catch (err) {
-            return res.status(400).json(errorLog(req, 400, "connection to database failed (or invalid parameters)", err.message));
+            return res.status(400).json(errorLog(req, 400, "Bad request", err.message));
     }
 
 };
 
 exports.resetPoints = async (req, res) => {
     try {
-        const limit = req.query.limit ? Number(req.query.limit) : null;
+        const filePath = path.join(__dirname, '../data/parts1234.json');
 
-        const filePath = path.join(__dirname, '..', 'data', 'parts1234.json');
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        const dataset = JSON.parse(raw);
-
-        if (!Array.isArray(dataset)) {
-            return res.status(400).json(errorLog(req, 400, new Error('Dataset must be an array'), 'Bad request'));
+        if (!fs.existsSync(filePath)) {
+            return res.status(500).json(errorLog(req, 500, new Error('Data file not found'), 'Internal server error'));
         }
 
-        await db.sequelize.transaction(async (t) => {
-            // pulizia (prima child poi parent)
-            await db.PointStatusChange.destroy({ where: {}, transaction: t });
-            await db.ChargingSession.destroy({ where: {}, transaction: t });
-            await db.ChargingPoint.destroy({ where: {}, transaction: t });
-            await db.ChargingProgram.destroy({ where: {}, transaction: t });
-            await db.Station.destroy({ where: {}, transaction: t });
+        const rawData = fs.readFileSync(filePath, 'utf-8');
+        const dataset = JSON.parse(rawData);
 
-            const locations = limit ? dataset.slice(0, limit) : dataset;
+        await db.sequelize.query('SET FOREIGN_KEY_CHECKS = 0');
+        await db.ChargingPoint.destroy({ where: {}, truncate: true});
+        await db.Station.destroy({ where: {}, truncate: true});
+        await db.sequelize.query('SET FOREIGN_KEY_CHECKS = 1');
 
-            const [Provider] = await db.Provider.findOrCreate({
-                where: { providerName: 'bestPowerGR' },
-                defaults: { providerName: 'bestPowerGR' },
-                transaction: t,
+        const stationsToCreate = [];
+        const pointsToCreate = [];
+
+        dataset.forEach(loc => {
+            stationsToCreate.push({
+                stationId: Number(loc.id),
+                name: loc.name || `Station ${loc.id}`,
+                lat: String(loc.latitude || 0),
+                lon: String(loc.longitude || 0),
+                location: loc.address || "",
+                companyName: 'bestPowerGR',
+                phoneNumber: loc.phoneNumber || '0000000000',
+                stationModeratorId: 1,
+                providerId: 1
             });
 
-            // ✅ prendo un moderatorId esistente UNA VOLTA (non dentro il loop)
-            const moderator = await db.User.findOne({ transaction: t });
-            if (!moderator) {
-                throw new Error('No users found in DB. Create at least one User to use as stationModeratorId.');
-            }
-
-            // ✅ crea (se manca) un Vehicle dummy per il moderator (serve a /newsession)
-            await db.Vehicle.findOrCreate({
-                where: {
-                    ownerId: moderator.userId,
-                    brand: 'DummyBrand',
-                    model: 'DummyModel',
-                },
-                defaults: {
-                    ownerId: moderator.userId,
-                    brand: 'DummyBrand',
-                    type: 'EV',
-                    model: 'DummyModel',
-                    releaseYear: 2024,
-                    usableBatterySize: 50.0,
-                    averageConsumption: 15.0,
-                    currentBatteryCharge: 20.0,
-                },
-                transaction: t,
-            });
-
-            for (const loc of locations) {
-                const stationId = Number(loc.id);
-                const lat = loc.latitude ?? loc.lat ?? 0;
-                const lon = loc.longitude ?? loc.lon ?? 0;
-                const name = loc.name ? String(loc.name) : `Station ${stationId}`;
-
-                await db.Station.create(
-                    {
-                        stationId,
-                        name,
-                        lat: String(lat),
-                        lon: String(lon),
-                        location: loc.address ? String(loc.address) : `Imported location ${stationId}`,
-                        companyName: 'bestPowerGR',
-                        phoneNumber: '0000000000',
-                        stationModeratorId: moderator.userId,
-                        providerId: Provider.providerId,
-                    },
-                    { transaction: t }
-                );
-
-                // ✅ crea (se manca) un ChargingProgram di default per questa station
-                await db.ChargingProgram.findOrCreate({
-                    where: { stationId, programName: 'default' },
-                    defaults: {
-                        stationId,
-                        programName: 'default',
-                        pricePerKwh: 0.59,
-                        bonusPointsPerKwh: 1.0,
-                    },
-                    transaction: t,
-                });
-
-                const stations = Array.isArray(loc.stations) ? loc.stations : [];
-                for (const st of stations) {
-                    const outlets = Array.isArray(st.outlets) ? st.outlets : [];
-                    for (const out of outlets) {
-                        const pointId = Number(out.id);
-                        const cap = Number(out.kilowatts ?? out.power ?? 0) || 0;
-                        const status = mapStatus(out.status);
-                        const reservationEndTime = status === 'reserved'
-                            ? new Date(Date.now() + 30 * 60 * 1000)
-                            : null;
-
-                        await db.ChargingPoint.create(
-                            {
-                                pointId,
-                                stationId,
-                                status,
-                                cap,
-                                lat: String(lat),
-                                lon: String(lon),
+            if (loc.stations) {
+                loc.stations.forEach(st => {
+                    if (st.outlets) {
+                        st.outlets.forEach(out => {
+                            pointsToCreate.push({
+                                pointId: Number(out.id),
+                                stationId: Number(loc.id),
+                                status: out.status === 'Operative' ? 'available' : 'offline',
+                                cap: Number(out.kilowatts || 0),
+                                lat: String(loc.latitude || 0),
+                                lon: String(loc.longitude || 0),
                                 kwhprice: 0.59,
-                                reservationEndTime,
-                            },
-                            { transaction: t }
-                        );
+                            });
+                        });
                     }
-                }
+                });
             }
         });
 
+        await db.Station.bulkCreate(stationsToCreate);
+        await db.ChargingPoint.bulkCreate(pointsToCreate);
+
         return res.status(200).json({ status: 'OK' });
     } catch (err) {
-        return res.status(500).json(errorLog(req, 500, err));
+        return res.status(500).json(errorLog(req, 500, err, "Reset failed"));
     }
 };
 
