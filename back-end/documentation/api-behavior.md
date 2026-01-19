@@ -10,10 +10,11 @@ All examples were tested using **Swagger UI**.
 
 ### ✅Get existing charging point
 **Request**
-
-GET /point/1
 ```http
-Response – 200 OK
+GET /point/1
+```
+**Response – 200 OK**
+```json
 {
   "providerName": "bestPowerGR",
   "pointid": 1,
