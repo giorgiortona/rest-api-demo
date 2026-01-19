@@ -28,5 +28,5 @@ DB_USER=softeng
 DB_PASS=YOUR_PASSWORD
 DB_NAME=softeng2025
 ```
-## Baser URL 
+## Base URL 
 - http://localhost:9876/api
