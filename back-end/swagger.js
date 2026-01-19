@@ -9,8 +9,7 @@ const options = {
       description: "Swagger/OpenAPI documentation for the Erasmus project back-end",
     },
     servers: [
-      { url: "http://localhost:9876", description: "Assignment endpoints (root)" },
-      { url: "https://localhost:9876/api", description: "Spec base URL (/api)" }
+      { url: "http://localhost:9876/api", description: "Spec base URL (/api)" },
     ],
 
     components: {
