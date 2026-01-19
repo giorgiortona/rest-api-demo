@@ -29,10 +29,10 @@ GET /point/1
 ### ✅ Filter charging points by status
 **Request**
 ```http
-
 GET /points?status=available&format=json
-Response – 200 OK
-
+```
+**Response – 200 OK**
+```json
 [
   {
     "providerName": "bestPowerGR",
@@ -46,9 +46,9 @@ Response – 200 OK
 **Request**
 ```http
 GET /admin/healthcheck
-Response – 200 OK
-
-
+```
+**Response – 200 OK**
+```json
 {
   "status": "OK",
   "n_charge_points": 1,
@@ -60,10 +60,10 @@ Response – 200 OK
 ❌ Requesting non-existing resource
 **Request**
 ```http
-
 GET /point/15
-Response – 404 Not Found
-
+```
+**Response – 404 Not Found**
+```json
 {
   "call": "http://localhost:9876/point/15",
   "timeref": "2026-01-18 23:31",
@@ -77,9 +77,9 @@ Response – 404 Not Found
 **Request**
 ```http
 GET /point/abc
-Response – 400 Bad Request
-
-
+```
+**Response – 400 Bad Request**
+```json
 {
   "error": "Invalid point id"
 }
