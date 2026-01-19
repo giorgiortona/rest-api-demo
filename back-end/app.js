@@ -13,15 +13,8 @@ const pointRoutes = require('./routes/point.routes');
 const pointstatusRoutes = require('./routes/pointstatus.routes');
 const updpointRoutes = require('./routes/updpoint.routes');
 
-
 const app = express();
-
 const db = require('./models');
-
-db.sequelize.authenticate()
-  .then(() => console.log("DB CONNECTED"))
-  .catch(err => console.error("DB ERROR:", err.message));
-
 
 // middleware
 app.use(cors());
@@ -45,8 +38,7 @@ app.get('/ping', (req, res) => {
     res.status(200).json({ message: 'pong' });
 });
 
-const pool = require("./db");
-
+// DB ping route (via Sequelize)
 /**
  * @swagger
  * /dbping:
@@ -61,14 +53,10 @@ const pool = require("./db");
  */
 app.get("/dbping", async (req, res) => {
   try {
-    const [rows] = await pool.query("SELECT 1 AS ok");
-    res.status(200).json(rows[0]);
+    await db.sequelize.query("SELECT 1 AS ok");
+    res.status(200).json({ ok: 1 });
   } catch (err) {
     res.status(500).json({
-      call: req.originalUrl,
-      timeref: new Date().toISOString().slice(0, 16).replace("T", " "),
-      originator: req.ip,
-      return_code: 500,
       error: "DB connection error",
       debuginfo: err.message,
     });
@@ -120,6 +108,5 @@ app.use((req, res) => {
     debuginfo: "No matching route"
   });
 });
-
 
 module.exports = app;
