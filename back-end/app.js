@@ -89,6 +89,7 @@ app.use('/api/pointstatus', pointstatusRoutes);
 // ASSIGNMENT routes (no /api prefix)
 // (so tests can hit the exact endpoints)
 // =====================================
+/*
 app.use('/admin', adminRoutes);
 app.use('/users', userRoutes); // opzionale, non rompe nulla
 app.use('/', chargingRoutes);  // <-- IMPORTANT: /reserve, /newsession, /sessions live here
@@ -96,6 +97,7 @@ app.use('/points', pointsRoutes);
 app.use('/point', pointRoutes);
 app.use('/pointstatus', pointstatusRoutes);
 app.use('/', updpointRoutes);
+*/
 
 
 
