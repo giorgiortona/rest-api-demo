@@ -15,3 +15,14 @@
 cd back-end
 npm install
 node server.js
+
+## Environment (.env)
+Create a `.env` file inside `back-end/`:
+
+```env
+PORT=9876
+DB_HOST=localhost
+DB_PORT=3306
+DB_USER=softeng
+DB_PASS=YOUR_PASSWORD
+DB_NAME=softeng2025
