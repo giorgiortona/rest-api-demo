@@ -222,7 +222,7 @@ program
     const { base, insecure } = program.opts();
     const format = normalizeFormat(opts.format);
 
-    const params = {};
+    const params = { format };
     if (opts.status) params.status = opts.status;
     // Siempre pedimos JSON y convertimos si hace falta (más robusto)
     params.format = "json";

@@ -11,7 +11,6 @@ const chargingRoutes = require('./routes/charging.routes');
 const pointsRoutes = require('./routes/points.routes');
 const pointRoutes = require('./routes/point.routes');
 const pointstatusRoutes = require('./routes/pointstatus.routes');
-const updpointRoutes = require('./routes/updpoint.routes');
 
 const app = express();
 const db = require('./models');
@@ -71,6 +70,8 @@ app.use('/api/users', userRoutes);
 app.use('/api', chargingRoutes);
 app.use('/api/points', pointsRoutes);
 app.use('/api/point', pointRoutes);
+app.use('/api/reserve', pointRoutes);
+app.use('/api/updpoint', pointRoutes);
 app.use('/api/pointstatus', pointstatusRoutes);
 
 // =====================================
