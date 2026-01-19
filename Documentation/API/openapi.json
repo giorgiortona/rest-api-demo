@@ -1,0 +1,1493 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "softeng2025-erasmus API",
+    "version": "1.0.0",
+    "description": "Swagger/OpenAPI documentation for the Erasmus project back-end"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:9876",
+      "description": "Assignment endpoints (root)"
+    }
+  ],
+  "components": {
+    "schemas": {
+      "ErrorLog": {
+        "type": "object",
+        "properties": {
+          "call": {
+            "type": "string",
+            "example": "/api/points"
+          },
+          "timeref": {
+            "type": "string",
+            "example": "2025-11-10 18:45"
+          },
+          "originator": {
+            "type": "string",
+            "example": "127.0.0.1"
+          },
+          "return_code": {
+            "type": "integer",
+            "example": 400
+          },
+          "error": {
+            "type": "string",
+            "example": "Invalid parameter"
+          },
+          "debuginfo": {
+            "type": "string",
+            "example": "Status not allowed"
+          }
+        }
+      },
+      "StatusEnum": {
+        "type": "string",
+        "enum": [
+          "available",
+          "charging",
+          "reserved",
+          "malfunction",
+          "offline"
+        ]
+      }
+    }
+  },
+  "paths": {
+    "/admin/healthcheck": {
+      "get": {
+        "summary": "End-to-end health check (User → API → DB)",
+        "description": "Verifies that the API and database connection work end-to-end.",
+        "tags": [
+          "Admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Healthcheck OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "OK"
+                    },
+                    "dbconnection": {
+                      "type": "string",
+                      "example": "mysql://root@localhost:3306/softeng2025"
+                    },
+                    "n_charge_points": {
+                      "type": "integer",
+                      "example": 120
+                    },
+                    "n_charge_points_online": {
+                      "type": "integer",
+                      "example": 95
+                    },
+                    "n_charge_points_offline": {
+                      "type": "integer",
+                      "example": 25
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "DB connection error or unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/resetpoints": {
+      "post": {
+        "summary": "Reset all charging points using the provided sample dataset",
+        "description": "Resets the charging points table to the values of the sample dataset (required for tests).",
+        "tags": [
+          "Admin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Points reset successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "OK"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid dataset format / invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/addpoints": {
+      "post": {
+        "summary": "Add new charging points from CSV upload",
+        "description": "Adds charging points using a CSV file (multipart/form-data).",
+        "tags": [
+          "Admin"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Points added successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "example": "OK"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid CSV / invalid dataset format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/start": {
+      "post": {
+        "summary": "(Extra) Start a charging session",
+        "tags": [
+          "Charging Extra"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Charging started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Related entity not found (user/vehicle/station/point/program)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/{sessionId}/finish": {
+      "post": {
+        "summary": "(Extra) Finish a charging session",
+        "tags": [
+          "Charging Extra"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Session ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "energyKwh": {
+                    "type": "number",
+                    "example": 12.5
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Charging finished",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid id, already finished, invalid body)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Session not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/history/{userId}": {
+      "get": {
+        "summary": "(Extra) Get charging history for a user",
+        "tags": [
+          "Charging Extra"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "User ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Charging history returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid userId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reserve/{id}/{minutes}": {
+      "post": {
+        "summary": "Reserve a charging point for a given number of minutes",
+        "description": "Reservation is allowed only when the point status is **available**. Maximum reservation duration is **60 minutes**.\n",
+        "tags": [
+          "Charging"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          },
+          {
+            "in": "path",
+            "name": "minutes",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "description": "Reservation duration in minutes (max 60)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservation result (reserved or failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pointid": {
+                      "type": "integer",
+                      "example": 123
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "failed"
+                      ],
+                      "example": "reserved"
+                    },
+                    "reservationendtime": {
+                      "type": "string",
+                      "example": "2025-11-10 19:00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reserve/{id}": {
+      "post": {
+        "summary": "Reserve a charging point (default 30 minutes)",
+        "description": "Same as /reserve/{id}/{minutes}, but if minutes is not provided, the reservation duration defaults to **30 minutes**. Maximum reservation duration is **60 minutes**.\n",
+        "tags": [
+          "Charging"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservation result (reserved or failed)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pointid": {
+                      "type": "integer",
+                      "example": 123
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "reserved",
+                        "failed"
+                      ],
+                      "example": "failed"
+                    },
+                    "reservationendtime": {
+                      "type": "string",
+                      "example": "1970-01-01 00:00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/newsession": {
+      "post": {
+        "summary": "Create a new charging session (assignment endpoint)",
+        "description": "Creates a new charging session for a point. On success, the API returns **200 with an empty body** (as specified).\n",
+        "tags": [
+          "Charging"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "pointid",
+                  "starttime",
+                  "endtime",
+                  "startsoc",
+                  "endsoc",
+                  "totalkwh",
+                  "kwhprice",
+                  "amount"
+                ],
+                "properties": {
+                  "pointid": {
+                    "type": "integer",
+                    "example": 123
+                  },
+                  "starttime": {
+                    "type": "string",
+                    "example": "2025-11-10 18:00"
+                  },
+                  "endtime": {
+                    "type": "string",
+                    "example": "2025-11-10 18:30"
+                  },
+                  "startsoc": {
+                    "type": "integer",
+                    "example": 20
+                  },
+                  "endsoc": {
+                    "type": "integer",
+                    "example": 80
+                  },
+                  "totalkwh": {
+                    "type": "number",
+                    "example": 12.5
+                  },
+                  "kwhprice": {
+                    "type": "number",
+                    "example": 0.25
+                  },
+                  "amount": {
+                    "type": "number",
+                    "example": 3.12
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success (empty response body)"
+          },
+          "400": {
+            "description": "Invalid input",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "ChargingPoint not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sessions/{id}/{from}/{to}": {
+      "get": {
+        "summary": "Get charging sessions for a point in a time period",
+        "description": "Returns all charging sessions for the specified charging point between the given dates. Dates must be provided in **YYYYMMDD** format. Output format can be selected via **?format=json** or **?format=csv**.\n",
+        "tags": [
+          "Charging"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          },
+          {
+            "in": "path",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "example": "20251101"
+            },
+            "description": "Start date (YYYYMMDD)"
+          },
+          {
+            "in": "path",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "example": "20251130"
+            },
+            "description": "End date (YYYYMMDD)"
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "description": "Output format (json or csv). Default is json for API."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions returned (JSON or CSV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "starttime": {
+                        "type": "string",
+                        "example": "2025-11-10 10:00"
+                      },
+                      "endtime": {
+                        "type": "string",
+                        "example": "2025-11-10 11:15"
+                      },
+                      "startsoc": {
+                        "type": "integer",
+                        "example": 20
+                      },
+                      "endsoc": {
+                        "type": "integer",
+                        "example": 80
+                      },
+                      "totalkwh": {
+                        "type": "number",
+                        "example": 18.5
+                      },
+                      "kwhprice": {
+                        "type": "number",
+                        "example": 0.25
+                      },
+                      "amount": {
+                        "type": "number",
+                        "example": 4.63
+                      }
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "starttime,endtime,startsoc,endsoc,totalkwh,kwhprice,amount\n2025-11-10 10:00,2025-11-10 11:15,20,80,18.5,0.25,4.63\n"
+              }
+            }
+          },
+          "204": {
+            "description": "Success but no content (no sessions in the given period)"
+          },
+          "400": {
+            "description": "Invalid parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/point/{id}": {
+      "get": {
+        "summary": "Get full details of a single charging point",
+        "description": "Returns all information for the specified point. CSV is not supported for this endpoint.",
+        "tags": [
+          "Point"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Point details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "providerName": {
+                      "type": "string",
+                      "example": "bestPowerGR"
+                    },
+                    "pointid": {
+                      "type": "integer",
+                      "example": 123
+                    },
+                    "lon": {
+                      "type": "string",
+                      "example": "23.7321"
+                    },
+                    "lat": {
+                      "type": "string",
+                      "example": "37.9838"
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/StatusEnum"
+                    },
+                    "cap": {
+                      "type": "number",
+                      "example": 22
+                    },
+                    "reservationendtime": {
+                      "type": "string",
+                      "example": "1970-01-01 00:00"
+                    },
+                    "kwhprice": {
+                      "type": "number",
+                      "example": 0.25
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Point not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/points": {
+      "get": {
+        "summary": "Get list of charging points",
+        "description": "Returns all charging points. If **status** is provided, only points with that status are returned. Output format can be selected via **?format=json** or **?format=csv**. Default for API is **json**.\n",
+        "tags": [
+          "Points"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/StatusEnum"
+            },
+            "description": "Filter by point status (available, charging, reserved, malfunction, offline)"
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "description": "Output format (json or csv). Default is json for API."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Points returned (JSON or CSV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "providerName": {
+                        "type": "string",
+                        "example": "bestPowerGR"
+                      },
+                      "pointid": {
+                        "type": "integer",
+                        "example": 123
+                      },
+                      "lon": {
+                        "type": "string",
+                        "example": "23.7321"
+                      },
+                      "lat": {
+                        "type": "string",
+                        "example": "37.9838"
+                      },
+                      "status": {
+                        "$ref": "#/components/schemas/StatusEnum"
+                      },
+                      "cap": {
+                        "type": "number",
+                        "example": 22
+                      }
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "providerName,pointid,lon,lat,status,cap\nbestPowerGR,123,23.7321,37.9838,available,22\n"
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid status enumeration (as implemented)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pointstatus/{pointid}/{from}/{to}": {
+      "get": {
+        "summary": "Get charging point status changes in a time period",
+        "description": "Returns all status changes for the specified charging point between the given dates. Dates must be provided in **YYYYMMDD** format. Output format can be selected via **?format=json** or **?format=csv**.\n",
+        "tags": [
+          "PointStatus"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pointid",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          },
+          {
+            "in": "path",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "example": "20251101"
+            },
+            "description": "Start date (YYYYMMDD)"
+          },
+          {
+            "in": "path",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{8}$",
+              "example": "20251130"
+            },
+            "description": "End date (YYYYMMDD)"
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "description": "Output format (json or csv). Default is json for API."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Status changes returned (JSON or CSV)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "timeref": {
+                        "type": "string",
+                        "example": "2025-11-10 18:45"
+                      },
+                      "old_state": {
+                        "$ref": "#/components/schemas/StatusEnum"
+                      },
+                      "new_state": {
+                        "$ref": "#/components/schemas/StatusEnum"
+                      }
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "timeref,old_state,new_state\n2025-11-10 18:45,available,reserved\n"
+              }
+            }
+          },
+          "204": {
+            "description": "Success but no content (no status changes in the given period)"
+          },
+          "400": {
+            "description": "Invalid parameters / DB error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Point not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/updpoint/{id}": {
+      "post": {
+        "summary": "Update charging point status or kWh price",
+        "description": "Updates the status and/or kWh price of a charging point. At least one of **status** or **kwhprice** must be provided in the request body.\n",
+        "tags": [
+          "UpdatePoint"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Charging point ID"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/StatusEnum"
+                  },
+                  "kwhprice": {
+                    "type": "number",
+                    "example": 0.25
+                  }
+                }
+              },
+              "examples": {
+                "updateStatus": {
+                  "summary": "Update status only",
+                  "value": {
+                    "status": "available"
+                  }
+                },
+                "updatePrice": {
+                  "summary": "Update price only",
+                  "value": {
+                    "kwhprice": 0.3
+                  }
+                },
+                "updateBoth": {
+                  "summary": "Update status and price",
+                  "value": {
+                    "status": "charging",
+                    "kwhprice": 0.28
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Charging point updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pointid": {
+                      "type": "integer",
+                      "example": 123
+                    },
+                    "status": {
+                      "$ref": "#/components/schemas/StatusEnum"
+                    },
+                    "kwhprice": {
+                      "type": "number",
+                      "example": 0.28
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request body / DB error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Point not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/demo": {
+      "post": {
+        "summary": "(Extra) Create a demo user",
+        "tags": [
+          "Users Extra"
+        ],
+        "responses": {
+          "201": {
+            "description": "Demo user created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "summary": "(Extra) List users",
+        "tags": [
+          "Users Extra"
+        ],
+        "responses": {
+          "200": {
+            "description": "Users list returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{userId}/vehicles": {
+      "post": {
+        "summary": "(Extra) Create a vehicle for a user",
+        "tags": [
+          "Users Extra"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "User identifier"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "example": {
+                "brand": "Tesla",
+                "type": "EV",
+                "model": "Model 3",
+                "releaseYear": 2022,
+                "usableBatterySize": 55,
+                "averageConsumption": 14.5,
+                "currentBatteryCharge": 30
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Vehicle created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (e.g., invalid userId or validation error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "(Extra) List vehicles of a user",
+        "tags": [
+          "Users Extra"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "User identifier"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicles list returned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid userId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ping": {
+      "get": {
+        "summary": "Test endpoint (pong)",
+        "tags": [
+          "System"
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns pong message"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Admin",
+      "description": "Administrative endpoints (required for automated tests)"
+    },
+    {
+      "name": "Charging",
+      "description": "Required endpoints for reservation and sessions (spec a–g)"
+    },
+    {
+      "name": "Charging Extra",
+      "description": "Extra endpoints not required by the spec (optional)"
+    },
+    {
+      "name": "Point",
+      "description": "Single charging point details"
+    },
+    {
+      "name": "Points",
+      "description": "List of charging points (supports JSON/CSV)"
+    },
+    {
+      "name": "PointStatus",
+      "description": "Charging point status change history"
+    },
+    {
+      "name": "UpdatePoint",
+      "description": "Update charging point status or price"
+    },
+    {
+      "name": "Users Extra",
+      "description": "Extra endpoints (not required by the assignment spec)"
+    }
+  ]
+}
