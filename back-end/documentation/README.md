@@ -15,6 +15,7 @@
 cd back-end
 npm install
 node server.js
+```
 
 ## Environment (.env)
 Create a `.env` file inside `back-end/`:
