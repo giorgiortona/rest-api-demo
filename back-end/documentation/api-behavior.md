@@ -8,7 +8,7 @@ All examples were tested using **Swagger UI**.
 
 ## 1. Positive Scenarios (Expected Success)
 
-### ✅ Get existing charging point
+### ✅Get existing charging point
 **Request**
 ```http
 GET /point/1
@@ -23,7 +23,7 @@ Response – 200 OK
   "reservationendtime": "2026-01-18 23:31",
   "kwhprice": 0.59
 }
-✅ Filter charging points by status
+### ✅ Filter charging points by status
 **Request**
 
 
@@ -38,8 +38,8 @@ Response – 200 OK
     "cap": 22
   }
 ]
-✅ API → Database healthcheck
-Request
+### ✅ API → Database healthcheck
+**Request**
 
 GET /admin/healthcheck
 Response – 200 OK
@@ -51,9 +51,9 @@ Response – 200 OK
   "n_charge_points_online": 1,
   "n_charge_points_offline": 0
 }
-2. Negative Scenarios (Expected Errors)
+## 2. Negative Scenarios (Expected Errors)
 ❌ Requesting non-existing resource
-Request
+**Request**
 
 
 GET /point/15
@@ -67,8 +67,8 @@ Response – 404 Not Found
   "error": "Point not found",
   "debuginfo": "pointid=15"
 }
-❌ Invalid parameter
-Request
+### ❌ Invalid parameter
+**Request**
 
 GET /point/abc
 Response – 400 Bad Request
@@ -77,7 +77,7 @@ Response – 400 Bad Request
 {
   "error": "Invalid point id"
 }
-3. Design Notes
+### 3. Design Notes
 Returning 404 for missing resources is an intentional design choice.
 
 Empty but valid queries return 204 No Content.
@@ -86,7 +86,7 @@ All error responses follow the ErrorLog schema.
 
 This ensures predictable API behavior and easier client integration.
 
-4. Testing Method
+### 4. Testing Method
 All scenarios were tested using:
 
 Swagger UI (/api-docs/)
