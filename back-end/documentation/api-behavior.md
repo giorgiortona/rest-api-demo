@@ -23,9 +23,10 @@ Response – 200 OK
   "reservationendtime": "2026-01-18 23:31",
   "kwhprice": 0.59
 }
+```
 ### ✅ Filter charging points by status
 **Request**
-
+```http
 
 GET /points?status=available&format=json
 Response – 200 OK
@@ -41,7 +42,7 @@ Response – 200 OK
 ```
 ### ✅ API → Database healthcheck
 **Request**
-
+```http
 GET /admin/healthcheck
 Response – 200 OK
 
@@ -52,10 +53,11 @@ Response – 200 OK
   "n_charge_points_online": 1,
   "n_charge_points_offline": 0
 }
+```
 ## 2. Negative Scenarios (Expected Errors)
 ❌ Requesting non-existing resource
 **Request**
-
+```http
 
 GET /point/15
 Response – 404 Not Found
@@ -68,9 +70,10 @@ Response – 404 Not Found
   "error": "Point not found",
   "debuginfo": "pointid=15"
 }
+```
 ### ❌ Invalid parameter
 **Request**
-
+```http
 GET /point/abc
 Response – 400 Bad Request
 
@@ -78,6 +81,7 @@ Response – 400 Bad Request
 {
   "error": "Invalid point id"
 }
+```
 ### 3. Design Notes
 Returning 404 for missing resources is an intentional design choice.
 
