@@ -27,3 +27,6 @@ DB_PORT=3306
 DB_USER=softeng
 DB_PASS=YOUR_PASSWORD
 DB_NAME=softeng2025
+```
+## Baser URL 
+- http://localhost:9876/api
