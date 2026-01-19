@@ -52,9 +52,14 @@ exports.healthcheck = async (req, res) => {
             where: { status: 'offline' },
         });
 
+        const { database, username, options } = db.sequelize.config;
+        const host = options.host;
+        const port = options.port || 3306;
+        const connectionString = `mysql://${username}@${host}:${port}/${database}`;
+
         const responseBody = {
             status: 'OK',
-            dbconnection: process.env.DB_URL || "mysql://root@localhost:3306/softeng2025",
+            dbconnection: connectionString,
             n_charge_points,
             n_charge_points_online,
             n_charge_points_offline,
@@ -63,7 +68,7 @@ exports.healthcheck = async (req, res) => {
         return res.status(200).json(responseBody);
 
     } catch (err) {
-            return res.status(500).json(errorLog(req, 500, err));
+            return res.status(400).json(errorLog(req, 400, "connection to database failed (or invalid parameters)", err.message));
     }
 
 };
