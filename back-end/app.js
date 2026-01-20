@@ -69,10 +69,9 @@ app.get("/dbping", async (req, res) => {
 app.use('/api/admin', adminRoutes);
 app.use('/api/points', pointsRoutes);
 app.use('/api/point', pointRoutes);
-app.use('/api/session', chargingRoutes);
-app.use('/api/newsession', chargingRoutes);
+app.use('/api/sessions', chargingRoutes);
 app.use('/api/pointstatus', pointstatusRoutes);
-app.use('/api', pointRoutes); // for /reserve and /updpoint
+app.use('/api', pointRoutes); // for /reserve, /updpoint an /newsession
 
 
 // 404 handler (ErrorLog format)

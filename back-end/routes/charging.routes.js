@@ -2,6 +2,7 @@
 const express = require('express');
 const router = express.Router();
 const chargingController = require('../controllers/charging.controller');
+const pointController = require('../controllers/point.controller');
 
 /**
  * @swagger
@@ -214,7 +215,7 @@ router.get('/history/:userId', chargingController.getChargingHistoryForUser);
  *               type: object
  *               additionalProperties: true
  */
-router.post('/reserve/:id/:minutes', chargingController.reservePoint);
+router.post('/reserve/:id/:minutes', pointController.reservePoint);
 
 /**
  * @swagger
@@ -259,83 +260,7 @@ router.post('/reserve/:id/:minutes', chargingController.reservePoint);
  *               type: object
  *               additionalProperties: true
  */
-router.post('/reserve/:id', chargingController.reservePoint);
-
-/**
- * @swagger
- * /newsession:
- *   post:
- *     summary: Create a new charging session (assignment endpoint)
- *     description: >
- *       Creates a new charging session for a point. On success,
- *       the API returns **200 with an empty body** (as specified).
- *     tags: [Charging]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - pointid
- *               - starttime
- *               - endtime
- *               - startsoc
- *               - endsoc
- *               - totalkwh
- *               - kwhprice
- *               - amount
- *             properties:
- *               pointid:
- *                 type: integer
- *                 example: 123
- *               starttime:
- *                 type: string
- *                 example: "2025-11-10 18:00"
- *               endtime:
- *                 type: string
- *                 example: "2025-11-10 18:30"
- *               startsoc:
- *                 type: integer
- *                 example: 20
- *               endsoc:
- *                 type: integer
- *                 example: 80
- *               totalkwh:
- *                 type: number
- *                 example: 12.5
- *               kwhprice:
- *                 type: number
- *                 example: 0.25
- *               amount:
- *                 type: number
- *                 example: 3.12
- *     responses:
- *       200:
- *         description: Success (empty response body)
- *       400:
- *         description: Invalid input
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               additionalProperties: true
- *       404:
- *         description: ChargingPoint not found
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               additionalProperties: true
- *       500:
- *         description: Unexpected server error
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               additionalProperties: true
- */
-router.post('/newsession', chargingController.newSession);
+router.post('/reserve/:id', pointController.reservePoint);
 
 /**
  * @swagger
@@ -433,6 +358,6 @@ router.post('/newsession', chargingController.newSession);
  *               type: object
  *               additionalProperties: true
  */
-router.get('/sessions/:id/:from/:to', chargingController.getSessionsForPoint);
+router.get('/:id/:from/:to', chargingController.getSessionsForPoint);
 
 module.exports = router;

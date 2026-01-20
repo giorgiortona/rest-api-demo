@@ -14,13 +14,13 @@ const ChargingSession = sequelize.define(
 
         userId: {
             type: DataTypes.INTEGER,
-            allowNull: false,
+            allowNull: true,
             field: 'user_id',
         },
 
         vehicleId: {
             type: DataTypes.INTEGER,
-            allowNull: false,
+            allowNull: true,
             field: 'vehicle_id',
         },
 
@@ -38,19 +38,19 @@ const ChargingSession = sequelize.define(
 
         programId: {
             type: DataTypes.INTEGER,
-            allowNull: false,
+            allowNull: true,
             field: 'program_id',
         },
 
         protocol: {
             type: DataTypes.STRING(64),
-            allowNull: false,
+            allowNull: true,
             field: 'protocol',
         },
 
         paymentMethod: {
             type: DataTypes.ENUM('CASH', 'CREDIT_CARD'),
-            allowNull: false,
+            allowNull: true,
             field: 'payment_method',
         },
 

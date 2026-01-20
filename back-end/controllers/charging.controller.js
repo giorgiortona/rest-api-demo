@@ -1,20 +1,22 @@
+// back-end/controllers/charging.controller.js
 const db = require('../models');
-
+const { makeErrorLog } = require('../utils/errorLog');
 const { sendFormattedResponse } = require('../utils/format');
 
-function nowTimeref() {
-    return new Date().toISOString().slice(0, 16).replace('T', ' ');
-}
+const PROVIDER_NAME = 'bestPowerGR';
 
-function errorLog(req, code, err, msg = 'Internal server error') {
-    return {
-        call: req.originalUrl,
-        timeref: nowTimeref(),
-        originator: req.ip,
-        return_code: code,
-        error: msg,
-        debuginfo: err?.message || String(err),
-    };
+function formatTimeref(d) {
+    if (!d || d === '1970-01-01 00:00') return '1970-01-01 00:00';
+    const date = new Date(d);
+    const pad = (n) => n.toString().padStart(2, '0');
+    
+    const year = date.getFullYear();
+    const month = pad(date.getMonth() + 1);
+    const day = pad(date.getDate());
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
 }
 
 exports.startCharging = async (req, res) => {
@@ -189,58 +191,7 @@ exports.getChargingHistoryForUser = async (req, res) => {
         return res.status(500).json({ error: err.message });
     }
 };
-exports.reservePoint = async (req, res) => {
-    try {
-        const pointId = Number(req.params.id);
-        if (!Number.isInteger(pointId)) {
-            return res.status(400).json({ error: 'Invalid pointId' });
-        }
 
-        let minutes = req.params.minutes !== undefined ? Number(req.params.minutes) : 30;
-        if (Number.isNaN(minutes) || minutes <= 0) minutes = 30;
-        if (minutes > 60) minutes = 60;
-
-        const point = await db.ChargingPoint.findByPk(pointId);
-        if (!point) {
-            return res.status(404).json({
-                pointid: pointId,
-                status: 'failed',
-                reservationendtime: '1970-01-01 00:00',
-            });
-        }
-
-        if (point.status !== 'available') {
-            return res.status(200).json({
-                pointid: point.pointId,
-                status: 'failed',
-                reservationendtime: '1970-01-01 00:00',
-            });
-        }
-
-        const end = new Date(Date.now() + minutes * 60 * 1000);
-
-        point.status = 'reserved';
-        point.reservationEndTime = end;
-        await point.save();
-
-        // format "YYYY-MM-DD hh:mm"
-        const pad = (n) => String(n).padStart(2, '0');
-        const yyyy = end.getFullYear();
-        const mm = pad(end.getMonth() + 1);
-        const dd = pad(end.getDate());
-        const hh = pad(end.getHours());
-        const min = pad(end.getMinutes());
-        const formatted = `${yyyy}-${mm}-${dd} ${hh}:${min}`;
-
-        return res.status(200).json({
-            pointid: point.pointId,
-            status: 'reserved',
-            reservationendtime: formatted,
-        });
-    } catch (err) {
-        return res.status(500).json({ error: err.message });
-    }
-};
 // ===== Helpers for ASSIGNMENT endpoints =====
 const { Op } = require('sequelize');
 
@@ -288,45 +239,10 @@ exports.newSession = async (req, res) => {
         } = req.body;
 
         const pid = Number(pointid);
-        if (!Number.isInteger(pid)) {
-            return res.status(400).json({ error: 'Invalid pointid' });
-        }
-
-        if (typeof starttime !== 'string' || typeof endtime !== 'string') {
-            return res.status(400).json({ error: 'starttime and endtime must be strings' });
-        }
-
-        const st = new Date(starttime);
-        const et = new Date(endtime);
-        if (Number.isNaN(st.getTime()) || Number.isNaN(et.getTime()) || et < st) {
-            return res.status(400).json({ error: 'Invalid starttime/endtime' });
-        }
-
-        const ss = Number(startsoc);
-        const es = Number(endsoc);
-        if (!Number.isInteger(ss) || !Number.isInteger(es) || ss < 0 || ss > 100 || es < 0 || es > 100) {
-            return res.status(400).json({ error: 'startsoc/endsoc must be integers 0..100' });
-        }
-
-        const kwh = Number(totalkwh);
-        const price = Number(kwhprice);
-        const am = Number(amount);
-        if ([kwh, price, am].some((x) => Number.isNaN(x) || x < 0)) {
-            return res.status(400).json({ error: 'totalkwh/kwhprice/amount must be non-negative numbers' });
-        }
-
         const point = await db.ChargingPoint.findByPk(pid);
-        if (!point) {
-            return res.status(404).json({ error: 'ChargingPoint not found' });
-        }
-        // prendo un program valido per quella station, così non esplodono le FK
-        const anyProgram = await db.ChargingProgram.findOne({
-            where: { stationId: point.stationId },
-            order: [['programId', 'ASC']],
-        });
 
-        if (!anyProgram) {
-            return res.status(400).json({ error: 'No ChargingProgram exists for this station' });
+        if (!point) {
+            return res.status(404).json(makeErrorLog(req, 404, 'ChargingPoint not found'));
         }
 
         /**
@@ -336,57 +252,36 @@ exports.newSession = async (req, res) => {
          * Quindi usiamo placeholder.
          * Assicurati che esistano record con ID=1 (User, Vehicle, ChargingProgram) se hai vincoli FK.
          */
-        await db.ChargingSession.create({
-            userId: 1,
-            vehicleId: 1,
-            programId: anyProgram.programId,
-            protocol: 'ASSIGNMENT',
-            paymentMethod: 'CASH',
 
+        await db.ChargingSession.create({
             stationId: point.stationId,
             pointId: pid,
-
-            startedOn: st,
-            finishedOn: et,
-
+            startedOn: new Date(starttime),
+            finishedOn: new Date(endtime),
             // questi 3 li hai appena aggiunti al model/db:
-            startSoc: ss,
-            endSoc: es,
-            kwhPrice: price,
-
-            energyKwh: kwh,
-            totalCost: am,
-
-            bonusPointsEarned: 0,
-            pointsToUse: 0,
+            startSoc: Number(startsoc),
+            endSoc: Number(endsoc),
+            kwhPrice: Number(kwhprice),
+            energyKwh: Number(totalkwh),
+            totalCost: Number(amount),
         });
 
-        return res.status(200).send(); // body vuoto
+        return res.status(200).send();
     } catch (err) {
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json(makeErrorLog(req, 500, err.message, 'Internal server error'));
     }
 };
 
 // ===== ASSIGNMENT: GET /sessions/:id/:from/:to =====
-// Supporta ?format=json|csv. Se vuoto -> 204.
+// Supporta ?format=json|csv.
 exports.getSessionsForPoint = async (req, res) => {
     try {
         const pointId = Number(req.params.id);
-        if (!Number.isInteger(pointId)) {
-            return res.status(400).json(
-                errorLog(req, 400, new Error('Invalid point id'), 'Bad request')
-            );
-        }
-
         const from = parseYYYYMMDD(req.params.from, false);
         const to = parseYYYYMMDD(req.params.to, true);
+
         if (!from || !to) {
             return res.status(400).json({ error: 'from/to must be YYYYMMDD' });
-        }
-
-        const format = String(req.query.format || 'json').toLowerCase();
-        if (format !== 'json' && format !== 'csv') {
-            return res.status(400).json({ error: 'format must be json or csv' });
         }
 
         const sessions = await db.ChargingSession.findAll({
@@ -413,8 +308,9 @@ exports.getSessionsForPoint = async (req, res) => {
         }));
 
         const fields = ['starttime', 'endtime', 'startsoc', 'endsoc', 'totalkwh', 'kwhprice', 'amount'];
+        const format = (req.query.format || 'json').toLowerCase();
         return sendFormattedResponse(res, rows, req.query.format, fields);
     } catch (err) {
-        return res.status(500).json({ error: err.message });
+        return res.status(500).json(makeErrorLog(req, 500, 'Internal server error', err.message));
     }
 };
