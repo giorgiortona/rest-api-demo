@@ -201,12 +201,11 @@ function pad2(n) {
 
 // spec format: "YYYY-MM-DD hh:mm"
 function formatTS(d) {
-    const yyyy = d.getFullYear();
-    const mm = pad2(d.getMonth() + 1);
-    const dd = pad2(d.getDate());
-    const hh = pad2(d.getHours());
-    const mi = pad2(d.getMinutes());
-    return `${yyyy}-${mm}-${dd} ${hh}:${mi}`;
+if (!d || d === '1970-01-01 00:00' || new Date(d).getFullYear() <= 1970) {
+        return '1970-01-01 00:00';
+    }
+    const date = new Date(d);
+    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
 // parse "YYYYMMDD" to Date start/end of day (local)
@@ -218,9 +217,8 @@ function parseYYYYMMDD(s, endOfDay = false) {
     const d = Number(str.slice(6, 8));
     if (m < 1 || m > 12 || d < 1 || d > 31) return null;
 
-    return endOfDay
-        ? new Date(y, m - 1, d, 23, 59, 59, 999)
-        : new Date(y, m - 1, d, 0, 0, 0, 0);
+    if (endOfDay) return new Date(Date.UTC(y, m - 1, d, 23, 59, 59));
+    return new Date(Date.UTC(y, m - 1, d, 0, 0, 0));
 }
 
 // ===== ASSIGNMENT: POST /newsession =====
