@@ -6,14 +6,15 @@ const swaggerUi = require("swagger-ui-express");
 const swaggerSpec = require("./swagger");
 
 const adminRoutes = require('./routes/admin.routes');
-const userRoutes = require('./routes/user.routes');
-const chargingRoutes = require('./routes/charging.routes');
 const pointsRoutes = require('./routes/points.routes');
 const pointRoutes = require('./routes/point.routes');
+const chargingRoutes = require('./routes/charging.routes');
 const pointstatusRoutes = require('./routes/pointstatus.routes');
 
 const app = express();
 const db = require('./models');
+
+app.set('json spaces', 2); // pretty print JSON responses
 
 // middleware
 app.use(cors());
@@ -63,41 +64,26 @@ app.get("/dbping", async (req, res) => {
 });
 
 // =======================
-// API routes (your prefix)
+// API routes
 // =======================
 app.use('/api/admin', adminRoutes);
-app.use('/api/users', userRoutes);
-app.use('/api', chargingRoutes);
 app.use('/api/points', pointsRoutes);
 app.use('/api/point', pointRoutes);
-app.use('/api/reserve', pointRoutes);
-app.use('/api/updpoint', pointRoutes);
+app.use('/api/session', chargingRoutes);
+app.use('/api/newsession', chargingRoutes);
 app.use('/api/pointstatus', pointstatusRoutes);
-
-// =====================================
-// ASSIGNMENT routes (no /api prefix)
-// (so tests can hit the exact endpoints)
-// =====================================
-/*
-app.use('/admin', adminRoutes);
-app.use('/users', userRoutes); // opzionale, non rompe nulla
-app.use('/', chargingRoutes);  // <-- IMPORTANT: /reserve, /newsession, /sessions live here
-app.use('/points', pointsRoutes);
-app.use('/point', pointRoutes);
-app.use('/pointstatus', pointstatusRoutes);
-app.use('/', updpointRoutes);
-*/
-
+app.use('/api', pointRoutes); // for /reserve and /updpoint
 
 
 // 404 handler (ErrorLog format)
 app.use((req, res) => {
   const now = new Date();
+  const athensTime = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Athens" }));
 
-  const timeref = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
-    now.getDate()
-  ).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(
-    now.getMinutes()
+  const timeref = `${athensTime.getFullYear()}-${String(athensTime.getMonth() + 1).padStart(2, "0")}-${String(
+    athensTime.getDate()
+  ).padStart(2, "0")} ${String(athensTime.getHours()).padStart(2, "0")}:${String(
+    athensTime.getMinutes()
   ).padStart(2, "0")}`;
 
   res.status(404).json({

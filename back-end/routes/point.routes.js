@@ -83,6 +83,8 @@ router.get('/:id', pointController.getPointById);
  * Keeping them here doesn't break runtime but avoids confusing the Swagger spec.
  */
 router.post('/reserve/:id/:minutes', pointController.reservePoint);
+router.post('/reserve/:id', pointController.reservePoint);
+
 router.post('/updpoint/:id', pointController.updatePointStatus);
 
 module.exports = router;

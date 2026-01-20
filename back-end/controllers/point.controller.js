@@ -5,7 +5,17 @@ const { makeErrorLog } = require('../utils/errorLog');
 const PROVIDER_NAME = 'bestPowerGR';
 
 function formatTimeref(d) {
-    return new Date(d).toISOString().slice(0, 16).replace('T', ' ');
+    if (!d || d === '1970-01-01 00:00') return '1970-01-01 00:00';
+    const date = new Date(d);
+    const pad = (n) => n.toString().padStart(2, '0');
+    
+    const year = date.getFullYear();
+    const month = pad(date.getMonth() + 1);
+    const day = pad(date.getDate());
+    const hours = pad(date.getHours());
+    const minutes = pad(date.getMinutes());
+
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
 }
 
 exports.getPointById = async (req, res) => {
@@ -24,16 +34,12 @@ exports.getPointById = async (req, res) => {
                 .json(makeErrorLog(req, 404, 'Point not found', `pointid=${id}`));
         }
 
-        const reservationendtime =
-            p.status !== 'reserved'
-                ? formatTimeref(new Date())
-                : p.reservationEndTime
-                    ? formatTimeref(p.reservationEndTime)
-                    : '1970-01-01 00:00';
+        const reservationendtime = (p.status === 'reserved' && p.reservationEndTime)
+            ? formatTimeref(p.reservationEndTime)
+            : '1970-01-01 00:00';
 
         return res.json({
-            providerName: PROVIDER_NAME,
-            pointid: p.pointId,
+            pointid: String(p.pointId),
             lon: String(p.lon),
             lat: String(p.lat),
             status: p.status,
@@ -47,10 +53,15 @@ exports.getPointById = async (req, res) => {
             .json(makeErrorLog(req, 500, 'Internal server error', err.message));
     }
 };
+
 exports.reservePoint = async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const minutes = Number(req.params.minutes);
+        let requestedMinutes = Number(req.params.minutes) ? Number(req.params.minutes) : 30;
+
+        if (requestedMinutes > 60) {
+            requestedMinutes = 60;
+        }
 
         if (!Number.isInteger(id)) {
             return res
@@ -58,7 +69,7 @@ exports.reservePoint = async (req, res) => {
                 .json(makeErrorLog(req, 400, 'Invalid point id', `id=${req.params.id}`));
         }
 
-        if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 60) {
+        if (isNaN(requestedMinutes) || requestedMinutes <= 0) {
             return res
                 .status(400)
                 .json(makeErrorLog(req, 400, 'Invalid reservation time', `minutes=${req.params.minutes}`));
@@ -73,29 +84,31 @@ exports.reservePoint = async (req, res) => {
 
         if (p.status !== 'available') {
             return res
-                .status(401)
-                .json(makeErrorLog(req, 401, 'Point not available', `status=${p.status}`));
+                .status(200)
+                .json({
+                    pointid: String(p.pointId),
+                    status: p.status,
+                    reservationendtime: '1970-01-01 00:00',
+                });
         }
 
         const now = new Date();
-        const end = new Date(now.getTime() + minutes * 60 * 1000);
+        const end = new Date(now.getTime() + requestedMinutes * 60 * 1000);
 
         const oldState = p.status;
-
         p.status = 'reserved';
         p.reservationEndTime = end;
         await p.save();
 
         await db.PointStatusChange.create({
-            pointId: p.pointId,
+            pointId: String(p.pointId),
             timeref: new Date(),
             oldState,
             newState: p.status,
         });
 
         return res.status(200).json({
-            providerName: PROVIDER_NAME,
-            pointid: p.pointId,
+            pointid: String(p.pointId),
             status: p.status,
             reservationendtime: formatTimeref(end),
         });
@@ -105,6 +118,7 @@ exports.reservePoint = async (req, res) => {
             .json(makeErrorLog(req, 500, 'Internal server error', err.message));
     }
 };
+
 exports.updatePointStatus = async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -144,7 +158,7 @@ exports.updatePointStatus = async (req, res) => {
 
         if (oldState !== p.status) {
             await db.PointStatusChange.create({
-                pointId: p.pointId,
+                pointId: String(p.pointId),
                 timeref: new Date(),
                 oldState,
                 newState: p.status,
@@ -153,7 +167,7 @@ exports.updatePointStatus = async (req, res) => {
 
         return res.status(200).json({
             providerName: PROVIDER_NAME,
-            pointid: p.pointId,
+            pointid: String(p.pointId),
             status: p.status,
         });
     } catch (err) {
