@@ -1,0 +1,3 @@
+pointId,stationId,status,cap,lat,lon
+9999,44224,available,22,37.98,23.72
+8888,44224,offline,11,37.98,23.72
