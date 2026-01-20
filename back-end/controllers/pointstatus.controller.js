@@ -7,35 +7,25 @@ function isYYYYMMDD(s) {
     return typeof s === 'string' && /^\d{8}$/.test(s);
 }
 
-function parseYYYYMMDDStart(s) {
-    // YYYYMMDD -> Date at 00:00
+function formatTS(d) {
+    const date = new Date(d);
+    const pad = (n) => n.toString().padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function parseYYYYMMDD(s, endOfDay = false) {
     const y = Number(s.slice(0, 4));
     const m = Number(s.slice(4, 6));
     const d = Number(s.slice(6, 8));
-    return new Date(y, m - 1, d, 0, 0, 0);
-}
-
-function parseYYYYMMDDNextDay(s) {
-    // exclusive end boundary (next day 00:00)
-    const start = parseYYYYMMDDStart(s);
-    return new Date(start.getTime() + 24 * 60 * 60 * 1000);
-}
-
-function formatTimeref(d) {
-    return new Date(d).toISOString().slice(0, 16).replace('T', ' ');
-}
-
-function toCsv(rows) {
-    const header = 'timeref,old_state,new_state';
-    const lines = rows.map(r => [r.timeref, r.old_state, r.new_state].join(','));
-    return [header, ...lines].join('\n');
+    return endOfDay 
+        ? new Date(y, m - 1, d, 23, 59, 59) 
+        : new Date(y, m - 1, d, 0, 0, 0);
 }
 
 exports.getPointStatusChanges = async (req, res) => {
     try {
         const pointid = Number(req.params.pointid);
         const { from, to } = req.params;
-        const { format } = req.query;
 
         if (!Number.isInteger(pointid)) {
             return res
@@ -49,16 +39,9 @@ exports.getPointStatusChanges = async (req, res) => {
                 .json(makeErrorLog(req, 400, 'Invalid date format', `from=${from} to=${to}`));
         }
 
-        const fromDate = parseYYYYMMDDStart(from);
-        const toDateExclusive = parseYYYYMMDDNextDay(to);
+        const fromDate = parseYYYYMMDD(from, false);
+        const toDate = parseYYYYMMDD(to, true);
 
-        if (fromDate >= toDateExclusive) {
-            return res
-                .status(400)
-                .json(makeErrorLog(req, 400, 'Invalid date range', `from=${from} to=${to}`));
-        }
-
-        // 404 se point non esiste
         const point = await db.ChargingPoint.findByPk(pointid);
         if (!point) {
             return res
@@ -69,7 +52,7 @@ exports.getPointStatusChanges = async (req, res) => {
         const changes = await db.PointStatusChange.findAll({
             where: {
                 pointId: pointid,
-                timeref: { [Op.gte]: fromDate, [Op.lt]: toDateExclusive },
+                timeref: { [Op.gte]: fromDate, [Op.lt]: toDate },
             },
             order: [['timeref', 'DESC']],
         });
@@ -79,7 +62,7 @@ exports.getPointStatusChanges = async (req, res) => {
         }
 
         const result = changes.map(c => ({
-            timeref: formatTimeref(c.timeref),
+            timeref: formatTS(c.timeref),
             old_state: c.oldState,
             new_state: c.newState,
         }));
