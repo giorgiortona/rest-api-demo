@@ -159,7 +159,6 @@ program
     const out = await requestTryApiAndNoApi({ base, insecure, method: "get", path: "/admin/healthcheck" });
     if (!out || out.res.status >= 400) return exitWithError(base, out?.tried || "/admin/healthcheck", out?.res);
     const data = out.res.data || {};
-if (data.dbconnection) data.dbconnection = "[hidden]";
 printJson(data);
   });
 

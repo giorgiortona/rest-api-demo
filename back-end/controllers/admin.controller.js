@@ -5,17 +5,17 @@ const db = require('../models');
 const { Op } = require('sequelize');
 const { makeErrorLog } = require('../utils/errorLog');
 
-// Mappa status dataset -> status ENUM progetto
+// Map status dataset
 function mapStatus(raw) {
     if (!raw) return 'offline';
     const s = String(raw).toLowerCase();
 
-    if (['available', 'free', 'open'].includes(s)) return 'available';
+    if (['available', 'free', 'open', 'operative'].includes(s)) return 'available';
     if (['charging', 'busy', 'in_use', 'occupied'].includes(s)) return 'charging';
     if (['reserved'].includes(s)) return 'reserved';
-    if (['malfunction', 'error', 'fault'].includes(s)) return 'malfunction';
+    if (['malfunction', 'error', 'fault', 'outoforder'].includes(s)) return 'malfunction';
     if (['offline', 'unknown', 'unavailable'].includes(s)) return 'offline';
-    // fallback sicuro
+    // fallback
     return 'offline';
 }
 
