@@ -122,7 +122,7 @@ exports.reservePoint = async (req, res) => {
 exports.updatePointStatus = async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const { status } = req.body;
+        const { status, kwhprice } = req.body;
 
         const VALID_STATUSES = ['available', 'charging', 'reserved', 'malfunction', 'offline'];
 
@@ -132,10 +132,11 @@ exports.updatePointStatus = async (req, res) => {
                 .json(makeErrorLog(req, 400, 'Invalid point id', `id=${req.params.id}`));
         }
 
-        if (!VALID_STATUSES.includes(status)) {
+        // at least status or kwhprice must be provided
+        if (status === undefined && kwhprice === undefined) {
             return res
-                .status(401)
-                .json(makeErrorLog(req, 401, 'Invalid status enumeration', `status=${status}`));
+                .status(400)
+                .json(makeErrorLog(req, 400, 'Bad request', 'Missing fields: status or kwhprice'));
         }
 
         const p = await db.ChargingPoint.findByPk(id);
@@ -147,16 +148,26 @@ exports.updatePointStatus = async (req, res) => {
 
         const oldState = p.status;
 
-        p.status = status;
-
-        // Se non è più reserved, azzeriamo la reservation_end_time
-        if (status !== 'reserved') {
-            p.reservationEndTime = null;
+        if (status !== undefined) {
+            if (!VALID_STATUSES.includes(status)) {
+                return res
+                    .status(400)
+                    .json(makeErrorLog(req, 400, 'Invalid status value', `status=${status}`));
+            }
+            p.status = status;
+            if (status !== 'reserved') {
+                p.reservationEndTime = null;
+            }
         }
 
+        if (kwhprice !== undefined) {
+            p.kwhprice = Number(kwhprice);
+        }
+        
         await p.save();
 
-        if (oldState !== p.status) {
+
+        if (status !== undefined && oldState !== p.status) {
             await db.PointStatusChange.create({
                 pointId: String(p.pointId),
                 timeref: new Date(),
@@ -166,9 +177,9 @@ exports.updatePointStatus = async (req, res) => {
         }
 
         return res.status(200).json({
-            providerName: PROVIDER_NAME,
             pointid: String(p.pointId),
             status: p.status,
+            kwhprice: Number(p.kwhprice),
         });
     } catch (err) {
         return res
