@@ -56,25 +56,33 @@ exports.getPointById = async (req, res) => {
 
 exports.reservePoint = async (req, res) => {
     try {
+        // --- Parse & validate id ---
         const id = Number(req.params.id);
-        let requestedMinutes = Number(req.params.minutes) ? Number(req.params.minutes) : 30;
-
-        if (requestedMinutes > 60) {
-            requestedMinutes = 60;
-        }
-
         if (!Number.isInteger(id)) {
             return res
                 .status(400)
                 .json(makeErrorLog(req, 400, 'Invalid point id', `id=${req.params.id}`));
         }
 
-        if (isNaN(requestedMinutes) || requestedMinutes <= 0) {
+        // --- Parse minutes: default 30 ONLY if param is missing ---
+        const minutesParam = req.params.minutes;
+
+        let requestedMinutes =
+            minutesParam === undefined || minutesParam === null || minutesParam === ''
+                ? 30
+                : Number(minutesParam);
+
+        // Validate minutes
+        if (Number.isNaN(requestedMinutes) || !Number.isFinite(requestedMinutes) || requestedMinutes <= 0) {
             return res
                 .status(400)
                 .json(makeErrorLog(req, 400, 'Invalid reservation time', `minutes=${req.params.minutes}`));
         }
 
+        // Make it an integer number of minutes (floor) and clamp to 60
+        requestedMinutes = Math.min(60, Math.floor(requestedMinutes));
+
+        // --- Load point ---
         const p = await db.ChargingPoint.findByPk(id);
         if (!p) {
             return res
@@ -82,16 +90,16 @@ exports.reservePoint = async (req, res) => {
                 .json(makeErrorLog(req, 404, 'Point not found', `pointid=${id}`));
         }
 
+        // --- If not available, reservation fails (return current status + epoch time) ---
         if (p.status !== 'available') {
-            return res
-                .status(200)
-                .json({
-                    pointid: String(p.pointId),
-                    status: p.status,
-                    reservationendtime: '1970-01-01 00:00',
-                });
+            return res.status(200).json({
+                pointid: String(p.pointId),
+                status: p.status,
+                reservationendtime: '1970-01-01 00:00',
+            });
         }
 
+        // --- Reserve ---
         const now = new Date();
         const end = new Date(now.getTime() + requestedMinutes * 60 * 1000);
 
@@ -119,6 +127,7 @@ exports.reservePoint = async (req, res) => {
     }
 };
 
+
 exports.updatePointStatus = async (req, res) => {
     try {
         const id = Number(req.params.id);
@@ -127,49 +136,44 @@ exports.updatePointStatus = async (req, res) => {
         const VALID_STATUSES = ['available', 'charging', 'reserved', 'malfunction', 'offline'];
 
         if (!Number.isInteger(id)) {
-            return res
-                .status(400)
-                .json(makeErrorLog(req, 400, 'Invalid point id', `id=${req.params.id}`));
+            return res.status(400).json(makeErrorLog(req, 400, 'Invalid point id', `id=${req.params.id}`));
         }
 
-        // at least status or kwhprice must be provided
         if (status === undefined && kwhprice === undefined) {
-            return res
-                .status(400)
-                .json(makeErrorLog(req, 400, 'Bad request', 'Missing fields: status or kwhprice'));
+            return res.status(400).json(makeErrorLog(req, 400, 'Bad request', 'Missing fields: status or kwhprice'));
         }
 
         const p = await db.ChargingPoint.findByPk(id);
         if (!p) {
-            return res
-                .status(404)
-                .json(makeErrorLog(req, 404, 'Point not found', `pointid=${id}`));
+            return res.status(404).json(makeErrorLog(req, 404, 'Point not found', `pointid=${id}`));
         }
 
         const oldState = p.status;
 
         if (status !== undefined) {
-            if (!VALID_STATUSES.includes(status)) {
-                return res
-                    .status(400)
-                    .json(makeErrorLog(req, 400, 'Invalid status value', `status=${status}`));
+            const s = String(status).trim().toLowerCase();
+            if (!VALID_STATUSES.includes(s)) {
+                return res.status(400).json(makeErrorLog(req, 400, 'Invalid status value', `status=${status}`));
             }
-            p.status = status;
-            if (status !== 'reserved') {
+            p.status = s;
+            if (s !== 'reserved') {
                 p.reservationEndTime = null;
             }
         }
 
         if (kwhprice !== undefined) {
-            p.kwhprice = Number(kwhprice);
+            const price = Number(kwhprice);
+            if (Number.isNaN(price) || price < 0) {
+                return res.status(400).json(makeErrorLog(req, 400, 'Bad request', `Invalid kwhprice=${kwhprice}`));
+            }
+            p.kwhprice = price;
         }
-        
-        await p.save();
 
+        await p.save();
 
         if (status !== undefined && oldState !== p.status) {
             await db.PointStatusChange.create({
-                pointId: String(p.pointId),
+                pointId: p.pointId,
                 timeref: new Date(),
                 oldState,
                 newState: p.status,
@@ -182,8 +186,6 @@ exports.updatePointStatus = async (req, res) => {
             kwhprice: Number(p.kwhprice),
         });
     } catch (err) {
-        return res
-            .status(500)
-            .json(makeErrorLog(req, 500, 'Internal server error', err.message));
+        return res.status(500).json(makeErrorLog(req, 500, 'Internal server error', err.message));
     }
 };

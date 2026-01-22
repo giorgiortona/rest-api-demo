@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+/**
+ * CLI: se25123
+ * Spec: se25XX scope --param value [--format fff]
+ * Default format: csv
+ */
+
+const BASE = process.env.API_BASE || "http://localhost:9876/api";
+
+function usage() {
+    console.log(`
+Usage:
+  se25123 <scope> [--param value ...] [--format csv|json]
+
+Scopes:
+  healthcheck
+  resetpoints
+  addpoints     --source <csv_file>
+  points        [--status <available|charging|reserved|malfunction|offline>] [--format csv|json]
+  point         --id <pointid>
+  reserve       --id <pointid> [--minutes <1..60>]
+  updpoint      --id <pointid> [--status <...>] [--price <number>]
+  newsession    --id <pointid> --starttime <ISO> --endtime <ISO> --startsoc <0..100> --endsoc <0..100> --totalkwh <num> --kwhprice <num> --amount <num>
+  sessions      --id <pointid> --from <YYYYMMDD> --to <YYYYMMDD> [--format csv|json]
+  pointstatus   --id <pointid> --from <YYYYMMDD> --to <YYYYMMDD> [--format csv|json]
+
+Environment:
+  API_BASE="http://localhost:9876/api"  (default: ${BASE})
+`);
+}
+
+function getArg(name) {
+    const i = process.argv.indexOf(name);
+    if (i === -1) return null;
+    return process.argv[i + 1] ?? null;
+}
+function hasArg(name) {
+    return process.argv.includes(name);
+}
+
+function defaultFormat() {
+    // spec: default csv
+    const f = getArg("--format");
+    return (f ? String(f).toLowerCase() : "csv");
+}
+
+function csvEscape(v) {
+    const s = String(v ?? "");
+    return /[,"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+function printHealthcheckCsv(obj) {
+    const header = "status,dbconnection,n_charge_points,n_charge_points_online,n_charge_points_offline";
+    const row = [
+        csvEscape(obj.status),
+        csvEscape(obj.dbconnection),
+        csvEscape(obj.n_charge_points),
+        csvEscape(obj.n_charge_points_online),
+        csvEscape(obj.n_charge_points_offline),
+    ].join(",");
+    console.log(header);
+    console.log(row);
+}
+
+
+async function http(method, path, { jsonBody, headers, outputFormat } = {}) {
+    const url = `${BASE}${path}`;
+    const opt = { method, headers: { ...(headers || {}) } };
+
+    if (jsonBody !== undefined) {
+        opt.headers["Content-Type"] = "application/json";
+        opt.body = JSON.stringify(jsonBody);
+    }
+
+    const res = await fetch(url, opt);
+
+    // 204 No Content: non c'è body
+    if (res.status === 204) {
+        return { status: res.status, ok: res.ok, text: "", ctype: res.headers.get("content-type") || "" };
+    }
+
+    const text = await res.text();
+    const ctype = res.headers.get("content-type") || "";
+
+    // Se non c'è testo, non stampare nulla
+    if (!text) {
+        return { status: res.status, ok: res.ok, text: "", ctype };
+    }
+
+    // Se l'utente ha chiesto esplicitamente un formato, rispettalo
+    if (outputFormat === "csv") {
+        // se il server ti ha già mandato csv, stampalo raw
+        if (ctype.includes("text/csv")) {
+            process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
+            return { status: res.status, ok: res.ok, text, ctype };
+        }
+
+        // altrimenti prova a convertire JSON -> CSV (qui lasciamo al caller la conversione)
+        // NON stampiamo: ritorniamo il testo e il caller lo converte.
+        return { status: res.status, ok: res.ok, text, ctype };
+    }
+
+    // default: comportamento attuale (csv raw se csv, altrimenti pretty json se possibile)
+    if (ctype.includes("text/csv")) {
+        process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
+    } else {
+        try {
+            process.stdout.write(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+        } catch {
+            process.stdout.write(`${text}\n`);
+        }
+    }
+
+    return { status: res.status, ok: res.ok, text, ctype };
+}
+
+
+function must(v, msg) {
+    if (v === null || v === undefined || v === "") {
+        console.error(`Error: ${msg}`);
+        usage();
+        process.exit(1);
+    }
+}
+
+function isYYYYMMDD(s) {
+    return /^\d{8}$/.test(String(s));
+}
+
+async function cmdHealthcheck() {
+    const format = defaultFormat(); // csv|json
+
+    // facciamo chiamata normalissima (server risponde JSON)
+    const r = await http("GET", "/admin/healthcheck", { outputFormat: format });
+
+    // Se l'utente vuole CSV, convertiamo noi
+    if (format === "csv") {
+        if (r.status === 204 || !r.text) {
+            // healthcheck non dovrebbe fare 204, ma gestiamo comunque
+            console.log("status,dbconnection,n_charge_points,n_charge_points_online,n_charge_points_offline");
+            return r;
+        }
+        try {
+            const obj = JSON.parse(r.text);
+            printHealthcheckCsv(obj);
+        } catch {
+            // fallback: stampa raw
+            process.stdout.write(r.text.endsWith("\n") ? r.text : `${r.text}\n`);
+        }
+        return r;
+    }
+
+    // Se json, la http() ha già stampato pretty json, quindi basta ritornare
+    return r;
+}
+
+
+async function cmdResetpoints() {
+    return http("POST", "/admin/resetPoints");
+}
+
+
+// helper to create File from local path (Node 18+)
+async function fileFromPath(p) {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+
+    const data = fs.readFileSync(p);
+    const name = path.basename(p);
+
+    // File is available in Node 20+ (you have Node 24)
+    return new File([data], name, { type: "text/csv" });
+}
+
+// override http for formData
+async function httpForm(method, path, formData) {
+    const url = `${BASE}${path}`;
+    const res = await fetch(url, { method, body: formData });
+    const text = await res.text();
+
+    const ctype = res.headers.get("content-type") || "";
+    if (!text) return { status: res.status, ok: res.ok, text: "" };
+
+    if (ctype.includes("text/csv")) {
+        process.stdout.write(text.endsWith("\n") ? text : `${text}\n`);
+    } else {
+        try {
+            process.stdout.write(`${JSON.stringify(JSON.parse(text), null, 2)}\n`);
+        } catch {
+            process.stdout.write(`${text}\n`);
+        }
+    }
+    return { status: res.status, ok: res.ok, text };
+}
+
+async function cmdPoints() {
+    const status = getArg("--status");
+    const format = defaultFormat(); // csv|json
+    const qs = [];
+    if (status) qs.push(`status=${encodeURIComponent(status)}`);
+    if (format) qs.push(`format=${encodeURIComponent(format)}`);
+    const q = qs.length ? `?${qs.join("&")}` : "";
+    return http("GET", `/points${q}`);
+}
+
+async function cmdPoint() {
+    const id = getArg("--id");
+    must(id, "--id <pointid> is required");
+    return http("GET", `/point/${encodeURIComponent(id)}`);
+}
+
+async function cmdReserve() {
+    const id = getArg("--id");
+    must(id, "--id <pointid> is required");
+    let minutes = getArg("--minutes");
+    if (!minutes) minutes = "30";
+    return http("POST", `/point/reserve/${encodeURIComponent(id)}/${encodeURIComponent(minutes)}`);
+}
+
+async function cmdUpdpoint() {
+    const id = getArg("--id");
+    must(id, "--id <pointid> is required");
+    const status = getArg("--status");
+    const price = getArg("--price");
+
+    if (!status && !price) {
+        console.error("Error: at least one of --status or --price is required");
+        usage();
+        process.exit(1);
+    }
+
+    const body = {};
+
+    if (status != null) {
+        body.status = status;
+    }
+
+    if (price != null) {
+        body.kwhprice = Number(price);
+    }
+
+
+
+
+    return http("POST", `/point/updpoint/${encodeURIComponent(id)}`, { jsonBody: body });
+}
+
+async function cmdNewsession() {
+    const id = getArg("--id");
+    const starttime = getArg("--starttime");
+    const endtime = getArg("--endtime");
+    const startsoc = getArg("--startsoc");
+    const endsoc = getArg("--endsoc");
+    const totalkwh = getArg("--totalkwh");
+    const kwhprice = getArg("--kwhprice");
+    const amount = getArg("--amount");
+
+    must(id, "--id <pointid> is required");
+    must(starttime, "--starttime is required");
+    must(endtime, "--endtime is required");
+    must(startsoc, "--startsoc is required");
+    must(endsoc, "--endsoc is required");
+    must(totalkwh, "--totalkwh is required");
+    must(kwhprice, "--kwhprice is required");
+    must(amount, "--amount is required");
+
+    const body = {
+        pointid: Number(id),
+        starttime,
+        endtime,
+        startsoc: Number(startsoc),
+        endsoc: Number(endsoc),
+        totalkwh: Number(totalkwh),
+        kwhprice: Number(kwhprice),
+        amount: Number(amount),
+    };
+
+    return http("POST", "/newsession", { jsonBody: body });
+}
+
+async function cmdSessions() {
+    const id = getArg("--id");
+    const from = getArg("--from");
+    const to = getArg("--to");
+    const format = defaultFormat();
+
+    must(id, "--id <pointid> is required");
+    must(from, "--from <YYYYMMDD> is required");
+    must(to, "--to <YYYYMMDD> is required");
+
+    if (!isYYYYMMDD(from) || !isYYYYMMDD(to)) {
+        console.error("Error: --from and --to must be YYYYMMDD");
+        process.exit(1);
+    }
+
+    const q = format ? `?format=${encodeURIComponent(format)}` : "";
+    const r = await http("GET", `/sessions/${encodeURIComponent(id)}/${encodeURIComponent(from)}/${encodeURIComponent(to)}${q}`);
+
+    if (r.status === 204) {
+        if (format === "json") {
+            console.log("[]");
+        } else {
+            console.log("starttime,endtime,startsoc,endsoc,totalkwh,kwhprice,amount");
+        }
+    }
+    return r;
+}
+
+async function cmdPointstatus() {
+    const id = getArg("--id");
+    const from = getArg("--from");
+    const to = getArg("--to");
+    const format = defaultFormat();
+
+    must(id, "--id <pointid> is required");
+    must(from, "--from <YYYYMMDD> is required");
+    must(to, "--to <YYYYMMDD> is required");
+
+    if (!isYYYYMMDD(from) || !isYYYYMMDD(to)) {
+        console.error("Error: --from and --to must be YYYYMMDD");
+        process.exit(1);
+    }
+
+    const q = format ? `?format=${encodeURIComponent(format)}` : "";
+    const r = await http(
+        "GET",
+        `/pointstatus/${encodeURIComponent(id)}/${encodeURIComponent(from)}/${encodeURIComponent(to)}${q}`
+    );
+
+    if (r.status === 204 && format === "csv") {
+        console.log("timeref,old_state,new_state");
+    }
+
+    return r;
+}
+
+
+async function main() {
+    const scope = process.argv[2];
+
+    if (!scope || ["-h", "--help"].includes(scope)) {
+        usage();
+        process.exit(0);
+    }
+
+    switch (scope) {
+        case "healthcheck":
+            return cmdHealthcheck();
+        case "resetpoints":
+            return cmdResetpoints();
+        case "addpoints": {
+            const src = getArg("--source");
+            must(src, "--source <csv_file> is required");
+            const fd = new FormData();
+            const file = await fileFromPath(src);
+            fd.append("file", file, file.name);
+            return httpForm("POST", "/admin/addpoints", fd);
+        }
+        case "points":
+            return cmdPoints();
+        case "point":
+            return cmdPoint();
+        case "reserve":
+            return cmdReserve();
+        case "updpoint":
+            return cmdUpdpoint();
+        case "newsession":
+            return cmdNewsession();
+        case "sessions":
+            return cmdSessions();
+        case "pointstatus":
+            return cmdPointstatus();
+        default:
+            console.error(`Unknown scope: ${scope}`);
+            usage();
+            process.exit(1);
+    }
+}
+
+process.stdout.on("error", (err) => {
+    if (err && err.code === "EPIPE") {
+        // pipe closed by consumer (e.g., head). Exit cleanly.
+        process.exit(0);
+    }
+});
+
+
+main().catch((e) => {
+    console.error("CLI error:", e?.message || String(e));
+    process.exit(1);
+});

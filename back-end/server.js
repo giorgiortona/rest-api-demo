@@ -7,21 +7,22 @@ const PORT = process.env.PORT || 9876;
 // Make sure the basics data exists before starting the server
 async function initializeDatabase() {
   try {
-    await db.sequelize.sync({ alter: true }); // Sync models to DB
-    console.log("✅ Database tables synchronized");
+      await db.sequelize.sync(); // do not auto-alter constraints at startup
+      console.log("✅ Database tables synchronized");
 
     // ensure that default provider exists
-    const [provider] = await db.Provider.findOrCreate({
-      where: { providerId: 1 },
-      defaults: { providerName: 'bestPowerGR' }
-    });
+      const [provider] = await db.Provider.findOrCreate({
+          where: { providerName: 'bestPowerGR' },   // ✅ usa il campo UNIQUE
+          defaults: { providerName: 'bestPowerGR' }
+      });
 
-    // 3. Ensure default User (Moderator) exists
+      // 3. Ensure default User (Moderator) exists
     const [user] = await db.User.findOrCreate({
       where: { userId: 1 },
       defaults: {
         username: 'admin',
         passwordHash: 'admin_pass',
+          fullName: 'Admin',
         email: 'admin@evcharge.gr',
         role: 'admin'
       }
@@ -29,7 +30,9 @@ async function initializeDatabase() {
     console.log("✅ Essential records (User/Provider) verified");
   } catch (err) {
     console.error("❌ Database initialization failed:", err.message);
-  }
+    if (err.errors) console.error(err.errors.map(e => e.message));
+}
+
 }
 
 (async () => {

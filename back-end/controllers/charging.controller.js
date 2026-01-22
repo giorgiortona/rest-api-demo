@@ -243,26 +243,66 @@ exports.newSession = async (req, res) => {
             return res.status(404).json(makeErrorLog(req, 404, 'ChargingPoint not found'));
         }
 
-        /**
-         * IMPORTANTISSIMO:
-         * Il tuo modello ChargingSession ha campi NOT NULL (userId, vehicleId, programId, protocol, paymentMethod).
-         * /newsession non li fornisce.
-         * Quindi usiamo placeholder.
-         * Assicurati che esistano record con ID=1 (User, Vehicle, ChargingProgram) se hai vincoli FK.
-         */
+            // find ANY program for this station (required by FK)
+        const program = await db.ChargingProgram.findOne({
+                where: { stationId: point.stationId },
+                order: [['programId', 'ASC']],
+            });
+
+        if (!program) {
+            return res.status(400).json(makeErrorLog(req, 400, 'No ChargingProgram exists for this station', 'Bad request'));
+        }
+
+// ensure user 1 exists (safe)
+        await db.User.findOrCreate({
+            where: { userId: 1 },
+            defaults: {
+                username: 'admin',
+                passwordHash: 'admin_pass',
+                fullName: 'Admin',
+                email: 'admin@evcharge.gr',
+                role: 'admin',
+            },
+        });
+
+// ensure vehicle 1 exists (safe)
+        await db.Vehicle.findOrCreate({
+            where: { vehicleId: 1 },
+            defaults: {
+                ownerId: 1,
+                brand: 'Default',
+                type: 'EV',
+                model: 'Default',
+                releaseYear: 2020,
+                usableBatterySize: 50.0,
+                averageConsumption: 15.0,
+                currentBatteryCharge: 20.0,
+            },
+        });
 
         await db.ChargingSession.create({
+            userId: 1,
+            vehicleId: 1,
+            programId: program.programId,
+            protocol: 'ASSIGNMENT',
+            paymentMethod: 'CASH',
+
             stationId: point.stationId,
             pointId: pid,
+
             startedOn: new Date(starttime),
             finishedOn: new Date(endtime),
-            // questi 3 li hai appena aggiunti al model/db:
+
             startSoc: Number(startsoc),
             endSoc: Number(endsoc),
             kwhPrice: Number(kwhprice),
             energyKwh: Number(totalkwh),
             totalCost: Number(amount),
+
+            bonusPointsEarned: 0,
+            pointsToUse: 0,
         });
+
 
         return res.status(200).send();
     } catch (err) {
