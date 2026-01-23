@@ -3,8 +3,10 @@
   "info": {
     "title": "softeng2025-erasmus API",
     "version": "1.0.0",
-    "description": "Swagger/OpenAPI documentation for the Erasmus project back-end"
+    "description": "Swagger/OpenAPI documentation for the Erasmus project back-end",
+    "license": { "name": "MIT", "url": "https://opensource.org/licenses/MIT" }
   },
+  "security": [],
   "servers": [
     {
       "url": "http://localhost:9876",
@@ -286,7 +288,7 @@
         }
       }
     },
-    "/{sessionId}/finish": {
+    "/session/{sessionId}/finish": {
       "post": {
         "summary": "(Extra) Finish a charging session",
         "tags": [
