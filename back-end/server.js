@@ -12,7 +12,7 @@ async function initializeDatabase() {
 
     // ensure that default provider exists
       const [provider] = await db.Provider.findOrCreate({
-          where: { providerName: 'bestPowerGR' },   // ✅ usa il campo UNIQUE
+          where: { providerName: 'bestPowerGR' },   
           defaults: { providerName: 'bestPowerGR' }
       });
 
